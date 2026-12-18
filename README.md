@@ -211,7 +211,7 @@ Everything is also available from **Terminal → Run Task…**: setup, start Mon
 ### Run it from any terminal
 
 ```bash
-git clone https://github.com/<your-username>/jobtrail.git
+git clone https://github.com/lchittin-svg/jobtrail.git
 cd jobtrail
 npm run setup          # install everything + create server/.env
 npm run mongo          # only if you use Docker for MongoDB
