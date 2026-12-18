@@ -116,6 +116,9 @@ jobtrail/
 │       └── utils/              constants, formatting, client validation
 ├── e2e/smoke.mjs               Browser walkthrough of the main workflows
 ├── docs/screenshots/
+├── .vscode/                    Tasks, debug configs, recommended extensions
+├── api.http                    Ready-made API requests (REST Client)
+├── scripts/setup-env.js        Creates server/.env on first run
 ├── docker-compose.yml          Local MongoDB
 └── .github/workflows/ci.yml    Lint, test and build on every push
 ```
@@ -172,37 +175,76 @@ HTTP/1.1 400 Bad Request
 
 ### Prerequisites
 
-- Node.js 20 or newer (developed on Node 22)
-- MongoDB 6+ — either local, via Docker (`docker compose up -d`), or a free MongoDB Atlas cluster
+- [Node.js](https://nodejs.org) 20 or newer (LTS recommended)
+- MongoDB, one of:
+  - **MongoDB Community Server** installed locally (on Windows the installer runs it as a service on port 27017), or
+  - **Docker Desktop**, then `npm run mongo` (uses `docker-compose.yml`), or
+  - a free **MongoDB Atlas** cluster (put its connection string in `server/.env`)
+- [VS Code](https://code.visualstudio.com) (optional, but the project is set up for it)
 
-### Installation
+### Run it from VS Code (Windows, macOS or Linux)
+
+1. **File → Open Folder…** and choose the `jobtrail` folder. Accept the recommended extensions when prompted.
+2. Open the terminal (**Ctrl + `**) and run the one-time setup. It installs all dependencies and creates `server/.env` with a random JWT secret:
+   ```bash
+   npm run setup
+   ```
+3. Make sure MongoDB is running (see prerequisites), then load the demo data:
+   ```bash
+   npm run seed        # demo login: demo@jobtrail.dev / password123
+   ```
+4. Start the app with **Ctrl + Shift + B** (the default build task, "Run app (API + React)"), or run `npm run dev`. Then open http://localhost:5173.
+
+Everything is also available from **Terminal → Run Task…**: setup, start MongoDB (Docker), seed, run app, run tests.
+
+**Debugging:** the **Run and Debug** panel (**Ctrl + Shift + D**) has:
+
+| Configuration                    | What it does                                                 |
+| -------------------------------- | ------------------------------------------------------------ |
+| API: debug server                | Starts Express with breakpoints in `server/src`              |
+| API: debug tests                 | Runs the API test suite under the debugger                   |
+| Client: open in Chrome / Edge    | Starts Vite and opens the app with breakpoints in React code |
+| Full stack (API + React in Edge) | Both of the above together                                   |
+
+**Trying the API:** open `api.http` with the REST Client extension and click **Send Request** above each request.
+
+### Run it from any terminal
 
 ```bash
 git clone https://github.com/<your-username>/jobtrail.git
 cd jobtrail
-npm run install:all          # installs root, server and client dependencies
-
-cp server/.env.example server/.env
-# then edit server/.env: set MONGO_URI and a long random JWT_SECRET
-```
-
-| Variable         | Description               | Default                 |
-| ---------------- | ------------------------- | ----------------------- |
-| `PORT`           | API port                  | `5000`                  |
-| `MONGO_URI`      | MongoDB connection string | required                |
-| `JWT_SECRET`     | Secret for signing tokens | required                |
-| `JWT_EXPIRES_IN` | Token lifetime            | `7d`                    |
-| `CLIENT_ORIGIN`  | Allowed CORS origin       | `http://localhost:5173` |
-
-### Running the application
-
-```bash
-docker compose up -d   # start MongoDB (skip if you use your own)
-npm run seed           # optional: demo account demo@jobtrail.dev / password123
+npm run setup          # install everything + create server/.env
+npm run mongo          # only if you use Docker for MongoDB
+npm run seed           # optional demo data
 npm run dev            # API on :5000 and React app on :5173
 ```
 
-Open http://localhost:5173. In development Vite proxies `/api` to the Express server, so no extra CORS setup is needed. For a production build run `npm run build` and serve `client/dist`, setting `VITE_API_URL` at build time if the API lives on another origin.
+### Configuration (`server/.env`)
+
+| Variable         | Description                                        | Default                                   |
+| ---------------- | -------------------------------------------------- | ----------------------------------------- |
+| `PORT`           | API port                                           | `5000`                                    |
+| `MONGO_URI`      | MongoDB connection string                          | required                                  |
+| `MONGO_URI_TEST` | Database for `npm test` (name must end in `_test`) | `mongodb://127.0.0.1:27017/jobtrail_test` |
+| `JWT_SECRET`     | Secret for signing tokens                          | required (generated by `npm run setup`)   |
+| `JWT_EXPIRES_IN` | Token lifetime                                     | `7d`                                      |
+| `CLIENT_ORIGIN`  | Allowed CORS origin                                | `http://localhost:5173`                   |
+
+In development Vite proxies `/api` to the Express server, so no extra CORS setup is needed. For a production build run `npm run build` and serve `client/dist`, setting `VITE_API_URL` at build time if the API lives on another origin.
+
+### Useful scripts (run from the project root)
+
+| Command                             | Description                                       |
+| ----------------------------------- | ------------------------------------------------- |
+| `npm run setup`                     | Install all dependencies and create `server/.env` |
+| `npm run dev`                       | Run API and React app together                    |
+| `npm run server` / `npm run client` | Run only one side                                 |
+| `npm run seed`                      | Reset the demo account and sample data            |
+| `npm test`                          | API tests + UI tests                              |
+| `npm run lint` / `npm run format`   | oxlint / Prettier                                 |
+| `npm run build`                     | Production build of the React app                 |
+
+**Troubleshooting:** `Failed to start server: connect ECONNREFUSED 127.0.0.1:27017` means MongoDB isn't running. Start the MongoDB service (Windows: _Services → MongoDB Server_), run `npm run mongo`, or point `MONGO_URI` at Atlas.
 
 ## Testing
 

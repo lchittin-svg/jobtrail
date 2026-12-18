@@ -1,0 +1,62 @@
+### JobTrail API requests — open in VS Code with the "REST Client" extension
+### and click "Send Request" above each block. Run `npm run seed` first.
+
+@baseUrl = http://localhost:5000/api
+
+### Health check
+GET {{baseUrl}}/health
+
+### Log in as the demo user
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "demo@jobtrail.dev", "password": "password123" }
+
+###
+@token = {{login.response.body.token}}
+
+### Current user
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{token}}
+
+### List applications (filter, search, sort, paginate)
+GET {{baseUrl}}/applications?status=interview&sort=company&page=1&limit=10
+Authorization: Bearer {{token}}
+
+### Statistics
+GET {{baseUrl}}/applications/stats
+Authorization: Bearer {{token}}
+
+### Create an application
+# @name created
+POST {{baseUrl}}/applications
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "company": "Acme Corp",
+  "position": "MERN Developer",
+  "status": "applied",
+  "location": "Remote",
+  "salary": 60000,
+  "jobUrl": "https://example.com/jobs/acme"
+}
+
+### Move it to interview
+PATCH {{baseUrl}}/applications/{{created.response.body.id}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "status": "interview" }
+
+### Validation error example
+POST {{baseUrl}}/applications
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "company": "", "status": "hired" }
+
+### Delete it
+DELETE {{baseUrl}}/applications/{{created.response.body.id}}
+Authorization: Bearer {{token}}
