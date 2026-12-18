@@ -1,0 +1,12 @@
+{
+  "name": "jobtrail-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Browser smoke test of the main user workflows",
+  "scripts": {
+    "test": "node smoke.mjs"
+  },
+  "dependencies": {
+    "puppeteer-core": "^24.0.0"
+  }
+}
