@@ -294,23 +294,27 @@ Mobile layout:
 
 ## AI development experience (Code0)
 
-> ✏️ **To complete:** describe your own use of Code0 here. The structure below is a template; replace every placeholder with what actually happened when you used the tool.
+I used Code0 as a reviewer and second pair of eyes on the finished codebase: to explain the code back to me, review validation logic, check test coverage and suggest performance improvements. I gave it all four tasks in one prompt with the project open, then checked every claim against the source code and the test suite. Treating its output as suggestions to verify, not as facts, turned out to matter: about a quarter of its claims were wrong or out of date.
 
-**How I used Code0 overall:** _[One or two sentences: which parts of the project you used it for, and how you worked with it, e.g. asking for a first draft and then reviewing, or asking it to explain and debug.]_
+### Tasks where I used Code0
 
-| #   | Activity                                                           | How Code0 helped | What I verified independently | Outcome |
-| --- | ------------------------------------------------------------------ | ---------------- | ----------------------------- | ------- |
-| 1   | _[e.g. Designing the Express folder structure and error handling]_ | _[…]_            | _[…]_                         | _[…]_   |
-| 2   | _[e.g. Writing Zod validation schemas]_                            | _[…]_            | _[…]_                         | _[…]_   |
-| 3   | _[e.g. Debugging a failing test]_                                  | _[…]_            | _[…]_                         | _[…]_   |
-| 4   | _[e.g. MongoDB aggregation for statistics]_                        | _[…]_            | _[…]_                         | _[…]_   |
-| 5   | _[e.g. Writing API / component tests]_                             | _[…]_            | _[…]_                         | _[…]_   |
+| # | Task | How Code0 helped | What I verified independently | Outcome |
+| --- | --- | --- | --- | --- |
+| 1 | **Understand the authentication flow** and look for security weaknesses | Traced the full path correctly: `AuthPage` → `AuthContext` → `api/client.js` → `auth.controller.js` (bcrypt check, `jwt.sign`) → `requireAuth` (`jwt.verify`, user lookup, `req.user`). Flagged the JWT in `localStorage` (XSS exposure), no server-side token revocation on logout, and the need for HTTPS. | Read each file along the path. **Found one wrong claim:** Code0 said `/api/auth/login` and `/register` have no rate limiting, but `server/src/routes/auth.routes.js` applies `authLimiter` (20 requests / 15 min) to both. It also listed the generic "Invalid email or password" message as a weakness, but that is intentional to stop account enumeration (covered by a test in `auth.test.js`). | Confirmed the `localStorage` and revocation points are real trade-offs; both are now listed under [Known limitations](#known-limitations). No code change needed for rate limiting. |
+| 2 | **Review the validators**: what happens when a form sends an empty salary or date | Correctly explained that `blankToUndefined` turns `''`/`null` into `undefined` before `z.coerce.number()` / `z.coerce.date()`, so blank form fields are treated as "not set" instead of `0` or an invalid date. Suggested a conditional rule if salary ever becomes required for some statuses. | Checked lines 13–31 of `application.validators.js` and ran the "form-style input" tests in `applications.test.js` (blank → unset, blank on update clears the field, non-numeric → 400). **One outdated claim:** it said the error messages are generic Zod defaults, but the schema already has custom messages ("Salary must be a number", "Applied date must be a valid date"). | Behaviour confirmed correct; no change needed. Kept the conditional-salary idea as a possible future rule. |
+| 3 | **Test that one user can't access another user's data** | Wrote a Supertest test in the project's style: Alice creates an application, Bob gets `404` on GET, PATCH and DELETE. It also noticed the existing suite already covers this. | Compared with the existing test `"hides other users' applications behind 404"` (`applications.test.js`, line 230), which checks all three methods **and** that the record still exists afterwards, so it is stricter than Code0's version. Ran `npm test --prefix server`: 29/29 passing. | Didn't add the duplicate test. Confirmed the API returns 404 (not 403) so other users' ids can't be probed. |
+| 4 | **Make dashboard search faster** on large data | Explained why the current `$or` of case-insensitive regexes scans every document, and proposed three options: case-insensitive collation index, lower-cased copies of fields with a normal index, or a MongoDB text index, with trade-offs. | Checked the options against how search actually behaves (substring match: "front" finds "Frontend"). **Two suggestions don't keep that behaviour:** a collation index only speeds up exact/equality matches, not a regex `contains`; lower-cased copies with equality also only match whole values. A text index is fast but matches whole words, so "front" would no longer find "Frontend". | Kept the regex for now (it's fast enough for a personal tracker), since the query already filters by an indexed `user` field first. Documented the trade-off in Known limitations: for large data, use Atlas Search with autocomplete/n-gram, or a text index if whole-word search is acceptable. |
 
-**Reflection:** _[Where the tool saved time, where its suggestions were wrong or needed changes, and what you'd do differently.]_
+### Reflection
+
+- **Where it saved time:** tracing a flow across six files and drafting a test took seconds, and its explanation was a good check of my own understanding of the auth flow.
+- **Where it was wrong:** it missed the rate limiter that is already in place, described validation messages that had already been replaced, and suggested two search "optimisations" that would silently change results. All of these were plausible-sounding, so they could only be caught by reading the code and knowing what behaviour the app needs.
+- **What I'd do differently:** ask it to cite file and line for every claim, and run the test suite after every suggestion instead of at the end.
 
 ## Known limitations
 
 - **Token storage:** the JWT is kept in `localStorage`, which is simple but readable by any script on the page. A production version would use an `httpOnly` cookie with CSRF protection, plus refresh tokens.
+- **No server-side logout:** logging out deletes the token in the browser, but the token stays valid until it expires (7 days by default). A token blocklist or short-lived tokens with refresh would fix this.
 - **No password reset or email verification.**
 - **Search** uses case-insensitive regular expressions, which can't use an index. That is fine for a personal tracker with hundreds of records; a larger dataset would need a MongoDB text index or Atlas Search.
 - **Rate limiting** is in-memory, so it resets on restart and isn't shared between multiple server instances.
